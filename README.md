@@ -1,254 +1,290 @@
-# Azure Secure 2-Tier Web Application Lab
+## Watch me do the lab HERE
+
+https://www.loom.com/share/3b5054f4a2194593b600dfe542c77df5
+
+# Lab 02 — Building a Secure 2-Tier Web Application in Azure
+
+Azure Virtual Network · Public and Private Subnets · Ubuntu Virtual Machines · Network Security Groups · IaaS Security
+
+**Author:** Nabil Ibrahim
+**Difficulty:** Beginner
+**Estimated Time:** 60 Minutes
+**Platform:** Microsoft Azure
+**Service Model:** Infrastructure as a Service
+**Primary Focus:** Azure Network Security
+
+---
 
 ## Overview
 
-This project documents the deployment of a secure 2-tier web application architecture in Microsoft Azure.
+In this lab, I built a secure 2-tier web application architecture in Microsoft Azure.
 
-The lab uses a classic Infrastructure as a Service architecture with two separate network tiers:
+The lab uses a classic **Infrastructure as a Service** design with two separate tiers:
 
-1. A public web tier that hosts the front-end web server
-2. A private database tier that hosts the back-end database server
+1. A public web tier for the front-end web server
+2. A private database tier for the back-end database server
 
-The main security goal of this lab is to protect the database server from direct internet access while still allowing the web server to communicate with it privately inside the Azure Virtual Network.
+The main goal of this lab was to protect the database server from direct internet access while still allowing the web server to communicate with it privately inside the Azure Virtual Network.
 
-This project demonstrates foundational Azure networking, subnet segmentation, virtual machine deployment, Network Security Group configuration, and private IP connectivity.
-
----
-
-## Project Objectives
-
-The objectives of this lab were to:
-
-* Build a secure 2-tier architecture in Azure
-* Create a Virtual Network with public and private subnets
-* Deploy a web server in the public subnet
-* Deploy a database server in the private subnet
-* Remove public internet exposure from the database server
-* Configure Network Security Groups to control traffic
-* Allow database access only from the web subnet
-* Validate private connectivity between both virtual machines
-* Practice secure Azure IaaS design principles
-
----
-
-## Lab Summary
-
-| Item             | Details                   |
-| ---------------- | ------------------------- |
-| Cloud Provider   | Microsoft Azure           |
-| Lab Type         | Azure IaaS Networking Lab |
-| Architecture     | 2-Tier Web Application    |
-| Region           | East US                   |
-| Operating System | Ubuntu Server 20.04 LTS   |
-| Difficulty       | Beginner                  |
-| Estimated Time   | 60 Minutes                |
-
----
-
-## Azure Services Used
-
-This lab used the following Azure services and components:
-
-* Azure Portal
-* Azure Resource Groups
-* Azure Virtual Network
-* Azure Subnets
-* Azure Virtual Machines
-* Network Security Groups
-* Public IP Address
-* Private IP Addressing
-* SSH
-* Azure VM Networking
+This lab demonstrates foundational Azure networking, subnet segmentation, virtual machine deployment, private IP communication, and Network Security Group configuration.
 
 ---
 
 ## Architecture Diagram
 
-```mermaid
-flowchart TD
-    Admin[Administrator / Internet] --> PublicIP[Public IP Address]
-    PublicIP --> WebVM[vm-web-01<br>Web Server]
-
-    subgraph AzureVNet[Azure Virtual Network: vnet-lab02<br>10.0.0.0/16]
-        subgraph PublicSubnet[Public Subnet: snet-web<br>10.0.1.0/24]
-            WebVM
-        end
-
-        subgraph PrivateSubnet[Private Subnet: snet-db<br>10.0.2.0/24]
-            DBVM[vm-db-01<br>Database Server<br>No Public IP]
-        end
-    end
-
-    WebVM -->|Private Traffic| DBVM
-
-    WebNSG[Web NSG<br>Allows HTTP 80 and SSH 22] -.-> WebVM
-    DBNSG[Database NSG<br>Allows traffic from 10.0.1.0/24] -.-> DBVM
+```text
+                         INTERNET / ADMIN
+                               │
+                               ▼
+                        Public IP Address
+                               │
+                               ▼
+                        vm-web-01
+                    Public Web Server
+                    Subnet: snet-web
+                       10.0.1.0/24
+                               │
+                               │ Private VNet Traffic
+                               ▼
+                        vm-db-01
+                  Private Database Server
+                    Subnet: snet-db
+                       10.0.2.0/24
+                       No Public IP
 ```
 
----
+### Azure Network Flow
 
-## Architecture Explanation
+```text
+Internet/Admin → Public IP → vm-web-01 → Private IP Traffic → vm-db-01
+```
 
-The architecture is designed around network separation.
+### Logical Azure Architecture
 
-The web server, `vm-web-01`, is deployed into the public subnet named `snet-web`. This subnet uses the address range `10.0.1.0/24`. The web server has a public IP address, which allows administrative access over SSH and web traffic over HTTP.
+```text
+Azure Virtual Network: vnet-lab02
+Address Space: 10.0.0.0/16
 
-The database server, `vm-db-01`, is deployed into the private subnet named `snet-db`. This subnet uses the address range `10.0.2.0/24`. The database server does not have a public IP address, which prevents direct access from the internet.
+├── Public Subnet: snet-web
+│   └── vm-web-01
+│       ├── Public IP: Yes
+│       └── Allowed Ports: SSH 22, HTTP 80
+│
+└── Private Subnet: snet-db
+    └── vm-db-01
+        ├── Public IP: No
+        └── Access: Only from Web Subnet
+```
 
-The web server and database server are both inside the same Azure Virtual Network named `vnet-lab02`. Because they are in the same VNet, they can communicate using private IP addresses.
-
-A Network Security Group rule is applied to the database server to allow traffic only from the web subnet. This helps enforce a basic least-privilege network access model.
-
----
-
-## Resource Naming Convention
-
-| Resource           | Name                  |
-| ------------------ | --------------------- |
-| Resource Group     | `rg-lab02-[yourname]` |
-| Virtual Network    | `vnet-lab02`          |
-| Public Subnet      | `snet-web`            |
-| Private Subnet     | `snet-db`             |
-| Web Server VM      | `vm-web-01`           |
-| Database Server VM | `vm-db-01`            |
-| SSH Key Pair       | `key-lab02`           |
+> Key Concept: The database server is intentionally deployed without a public IP address to reduce exposure and prevent direct internet access.
 
 ---
 
-## Network Configuration
+## Objectives
 
-| Network Component | Address Range | Purpose                            |
-| ----------------- | ------------- | ---------------------------------- |
-| Virtual Network   | `10.0.0.0/16` | Main private Azure network         |
-| Web Subnet        | `10.0.1.0/24` | Hosts the public-facing web server |
-| Database Subnet   | `10.0.2.0/24` | Hosts the private database server  |
+By completing this lab, I was able to:
 
----
-
-## Security Design
-
-| Security Control                    | Purpose                                       |
-| ----------------------------------- | --------------------------------------------- |
-| Separate public and private subnets | Segments the application by tier              |
-| Public IP only on web server        | Limits internet exposure to the front end     |
-| No public IP on database server     | Blocks direct internet access to the back end |
-| Network Security Groups             | Controls allowed inbound traffic              |
-| Web-to-database private traffic     | Keeps internal communication inside the VNet  |
-| SSH access through web server       | Demonstrates jump-host access behavior        |
+* Create an Azure Virtual Network
+* Configure public and private subnets
+* Deploy a web server into the public subnet
+* Deploy a database server into the private subnet
+* Remove public internet exposure from the database server
+* Use private IP communication between Azure VMs
+* Configure Network Security Groups to control traffic
+* Allow database access only from the web subnet
+* Validate internal connectivity between tiers
+* Practice secure Azure IaaS architecture design
 
 ---
 
-## Implementation Steps
+## Why This Lab Matters
 
-### Step 1: Create the Virtual Network
+| Area             | Real-World Relevance                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| Cloud Networking | Demonstrates how Azure VNets and subnets organize cloud resources           |
+| Network Security | Shows how to separate public and private workloads                          |
+| IaaS Security    | Builds secure virtual machine architecture in Azure                         |
+| Least Privilege  | Limits database access to only the required source subnet                   |
+| Defense-in-Depth | Adds multiple layers of protection using subnet design and NSGs             |
+| Interview Value  | Shows practical understanding of Azure networking and security fundamentals |
 
-A Virtual Network was created to provide the private network foundation for the lab.
+---
 
-Configuration:
+## Prerequisites
+
+Before starting this lab, I needed:
+
+* An active Azure subscription
+* Access to the Azure Portal
+* Terminal installed
+* SSH key access
+* Completed Week 2 Azure video modules
+* Basic understanding of virtual machines and networking
+
+---
+
+## Lab Variables and Naming Conventions
+
+| Resource             | Value                 |
+| -------------------- | --------------------- |
+| Resource Group       | `rg-lab02-[yourname]` |
+| Virtual Network      | `vnet-lab02`          |
+| VNet Address Space   | `10.0.0.0/16`         |
+| Public Subnet        | `snet-web`            |
+| Public Subnet Range  | `10.0.1.0/24`         |
+| Private Subnet       | `snet-db`             |
+| Private Subnet Range | `10.0.2.0/24`         |
+| Web VM               | `vm-web-01`           |
+| Database VM          | `vm-db-01`            |
+| SSH Key Pair         | `key-lab02`           |
+| Region               | `East US`             |
+
+---
+
+## Step 1 — Create the Virtual Network
+
+The first step was to create the network foundation for the lab.
+
+A Virtual Network was created to provide private network space for the two-tier application.
+
+### Configuration
 
 | Setting        | Value                 |
 | -------------- | --------------------- |
 | Resource Group | `rg-lab02-[yourname]` |
 | VNet Name      | `vnet-lab02`          |
-| Region         | East US               |
+| Region         | `East US`             |
 | Address Space  | `10.0.0.0/16`         |
 
-Two subnets were created inside the VNet:
+Two subnets were created inside the Virtual Network.
 
-| Subnet     | CIDR Range    | Purpose               |
+| Subnet     | Address Range | Purpose               |
 | ---------- | ------------- | --------------------- |
 | `snet-web` | `10.0.1.0/24` | Public web tier       |
 | `snet-db`  | `10.0.2.0/24` | Private database tier |
 
----
+### Why This Matters
 
-### Step 2: Deploy the Web Server
+Separating resources into different subnets allows traffic to be controlled by tier.
 
-A Linux virtual machine named `vm-web-01` was deployed into the public web subnet.
-
-Configuration:
-
-| Setting               | Value                   |
-| --------------------- | ----------------------- |
-| VM Name               | `vm-web-01`             |
-| Image                 | Ubuntu Server 20.04 LTS |
-| Size                  | Standard_B1s            |
-| Subnet                | `snet-web`              |
-| Public IP             | Enabled                 |
-| Allowed Inbound Ports | HTTP 80 and SSH 22      |
-| Key Pair              | `key-lab02`             |
-
-The web server represents the public-facing front end of the application.
+The web subnet is used for the internet-facing server, while the database subnet is used for the private back-end server.
 
 ---
 
-### Step 3: Deploy the Database Server
+## Step 2 — Deploy the Web Server
 
-A second Linux virtual machine named `vm-db-01` was deployed into the private database subnet.
+Next, I deployed the front-end web server.
 
-Configuration:
+The web server was placed in the public subnet because it is the only server that should be reachable from the internet.
 
-| Setting   | Value                   |
-| --------- | ----------------------- |
-| VM Name   | `vm-db-01`              |
-| Image     | Ubuntu Server 20.04 LTS |
-| Size      | Standard_B1s            |
-| Subnet    | `snet-db`               |
-| Public IP | None                    |
-| Key Pair  | `key-lab02`             |
+### Configuration
 
-The most important security configuration in this step was setting the database server public IP to **None**.
+| Setting               | Value                     |
+| --------------------- | ------------------------- |
+| VM Name               | `vm-web-01`               |
+| Image                 | `Ubuntu Server 20.04 LTS` |
+| Size                  | `Standard_B1s`            |
+| Subnet                | `snet-web`                |
+| Public IP             | `Enabled`                 |
+| Allowed Inbound Ports | `HTTP 80` and `SSH 22`    |
+| Key Pair              | `key-lab02`               |
 
-This prevents direct SSH access from the internet and keeps the database server private.
+### Purpose
+
+The web server acts as the public entry point into the environment.
+
+It can be accessed using its public IP address, while also being able to communicate with private resources inside the Azure Virtual Network.
 
 ---
 
-### Step 4: Validate Private Connectivity
+## Step 3 — Deploy the Database Server
 
-Since the database server has no public IP address, it cannot be accessed directly from a local computer.
+Then, I deployed the back-end database server.
 
-The web server is used as the initial access point.
+The database server was placed in the private subnet.
 
-SSH into the web server:
+### Configuration
+
+| Setting   | Value                     |
+| --------- | ------------------------- |
+| VM Name   | `vm-db-01`                |
+| Image     | `Ubuntu Server 20.04 LTS` |
+| Size      | `Standard_B1s`            |
+| Subnet    | `snet-db`                 |
+| Public IP | `None`                    |
+| Key Pair  | `key-lab02`               |
+
+### Critical Security Decision
+
+The most important configuration was setting the database VM public IP to:
+
+```text
+None
+```
+
+This keeps the database server private and prevents direct internet access.
+
+---
+
+## Step 4 — Validate Connectivity Using the Web Server as a Jump Point
+
+Because the database server has no public IP address, I could not connect to it directly from my local computer.
+
+Instead, I first connected to the web server and then tested private connectivity from the web server to the database server.
+
+### SSH into the Web Server
 
 ```bash
 ssh -i key-lab02.pem azureuser@[public-ip-of-web]
 ```
 
-From inside the web server, test connectivity to the database server using the database server private IP:
+### Ping the Database Server from the Web Server
 
 ```bash
 ping 10.0.2.4
 ```
 
-A successful ping confirms that the web server can communicate with the database server privately inside the Azure Virtual Network.
+A successful ping confirmed that both servers were connected privately inside the same Azure Virtual Network.
+
+### What This Proved
+
+This validated that:
+
+* The web VM was reachable through its public IP
+* The database VM was not directly exposed to the internet
+* The web VM could communicate with the database VM using private IP addressing
+* The subnet design worked as intended
 
 ---
 
-### Step 5: Configure the Database Network Security Group
+## Step 5 — Configure the Database Network Security Group
 
-A Network Security Group rule was created to allow traffic from the web subnet to the database server.
+The final security step was configuring a Network Security Group rule for the database server.
 
-Rule configuration:
+The goal was to allow traffic from the web subnet while keeping the database server protected from direct public access.
+
+### NSG Rule Configuration
 
 | Setting          | Value              |
 | ---------------- | ------------------ |
 | Rule Name        | `Allow-Web-Subnet` |
-| Source           | IP Addresses       |
+| Source           | `IP Addresses`     |
 | Source IP Range  | `10.0.1.0/24`      |
 | Source Port      | `*`                |
-| Destination      | Any                |
+| Destination      | `Any`              |
 | Destination Port | `*`                |
-| Action           | Allow              |
-| Priority         | 100                |
+| Action           | `Allow`            |
+| Priority         | `100`              |
 
-This rule explicitly allows traffic from the web subnet to the database tier.
+### Why This Rule Matters
 
-In a real production environment, the destination port should be restricted to the specific database service port instead of allowing all ports.
+This rule explicitly allows traffic from the web subnet to reach the database server.
+
+In a production environment, the destination port should be limited to the actual database service port instead of allowing all ports.
 
 Examples:
 
-| Database Type        | Port   |
+| Database             | Port   |
 | -------------------- | ------ |
 | MySQL                | `3306` |
 | PostgreSQL           | `5432` |
@@ -256,36 +292,39 @@ Examples:
 
 ---
 
-## Validation Checklist
+## Security Notes
 
-The lab was validated by confirming the following:
+This lab demonstrates several important cloud security principles.
 
-* The Virtual Network was created successfully
-* The web subnet was created with `10.0.1.0/24`
-* The database subnet was created with `10.0.2.0/24`
-* The web VM was deployed into `snet-web`
-* The database VM was deployed into `snet-db`
-* The web VM had a public IP address
-* The database VM had no public IP address
-* SSH access to the web VM worked
-* The web VM could ping the database VM private IP
-* The database NSG allowed traffic from the web subnet
+### Database Isolation
+
+The database server does not have a public IP address.
+
+This reduces risk by preventing direct internet access to the back-end tier.
 
 ---
 
-## Security Concepts Demonstrated
+### Public and Private Subnet Segmentation
 
-This lab demonstrates the following cloud security concepts:
+The web server and database server are placed in separate subnets.
 
-* Network segmentation
-* Public and private subnet design
-* Least-privilege network access
-* Infrastructure as a Service security
-* Private IP communication
-* Internet exposure reduction
-* Network Security Group rule configuration
-* Jump-host access pattern
-* Defense-in-depth architecture
+This makes the architecture easier to secure, monitor, and scale.
+
+---
+
+### Network Security Groups
+
+NSGs are used to control what traffic is allowed into the database tier.
+
+This supports least-privilege network access.
+
+---
+
+### Controlled Access Path
+
+The web server acts as the controlled access point.
+
+The database server can only be reached privately through the Azure network path.
 
 ---
 
@@ -296,18 +335,18 @@ This lab demonstrates the following cloud security concepts:
 Possible causes:
 
 * The database VM was deployed into the wrong subnet
-* The web VM and database VM are not in the same Virtual Network
+* The two VMs are not in the same Virtual Network
 * The wrong private IP address was used
 * NSG rules are blocking traffic
-* The operating system firewall is blocking ICMP traffic
+* The operating system firewall is blocking ICMP
 
 Fix:
 
 * Confirm `vm-db-01` is in `snet-db`
 * Confirm both VMs are in `vnet-lab02`
-* Confirm the database VM private IP address
-* Review inbound and outbound NSG rules
-* Retest connectivity from inside `vm-web-01`
+* Confirm the private IP address of `vm-db-01`
+* Review NSG inbound and outbound rules
+* Retest the ping from inside `vm-web-01`
 
 ---
 
@@ -315,63 +354,102 @@ Fix:
 
 This is expected.
 
-The database server does not have a public IP address. Because of this, it cannot be reached directly from the internet.
+The database VM does not have a public IP address, so it cannot be reached directly from a local computer.
 
-Secure access options include:
+Recommended secure access options:
 
-* SSH into the web server first
-* Use a dedicated jump box
+* Use the web VM as a jump point
 * Use Azure Bastion
-* Use private connectivity through VPN or ExpressRoute in larger environments
+* Use a dedicated jump box
+* Use VPN or ExpressRoute for private access in larger environments
 
 ---
 
-### Issue: Storage Account Name or Resource Name Conflict
+### Issue: Private Key Access
 
-If a resource name is unavailable, adjust the name while keeping the naming convention clear and consistent.
+To SSH from the web VM into the database VM, the private key may be needed on the web VM.
 
-Example:
+Security note:
 
-```text
-rg-lab02-nabil
-vnet-lab02
-vm-web-01
-vm-db-01
-```
+Avoid storing private keys on public-facing servers when possible.
 
----
+A better production approach would be:
 
-## Cleanup Steps
-
-To avoid unnecessary Azure charges, delete the lab resource group after completing the lab.
-
-Steps:
-
-1. Go to **Resource Groups**
-2. Select `rg-lab02-[yourname]`
-3. Click **Delete resource group**
-4. Type the resource group name to confirm
-5. Click **Delete**
-
-Deleting the resource group removes the VNet, subnets, virtual machines, disks, NICs, public IP address, and Network Security Groups created for this lab.
+* Azure Bastion
+* Just-in-Time VM access
+* Managed identities
+* Privileged access controls
 
 ---
 
-## Recommended Screenshots
+## Cleanup
 
-To make this GitHub project stronger, add screenshots of:
+After completing the lab, I deleted the resource group to remove all resources created during the project.
 
-1. Resource group overview
-2. Virtual Network overview
-3. `snet-web` subnet configuration
-4. `snet-db` subnet configuration
-5. `vm-web-01` overview showing public IP
-6. `vm-db-01` overview showing no public IP
-7. Database VM private IP address
-8. NSG inbound rule named `Allow-Web-Subnet`
-9. SSH session into the web server
-10. Successful ping from web VM to database VM
-11. Resource group cleanup screen
+### Cleanup Steps
+
+1. Go to **Resource Groups**.
+2. Select `rg-lab02-[yourname]`.
+3. Click **Delete resource group**.
+4. Type the resource group name to confirm.
+5. Click **Delete**.
+
+Deleting the resource group removes:
+
+* Virtual Network
+* Subnets
+* Virtual Machines
+* Disks
+* Network Interfaces
+* Public IP address
+* Network Security Groups
+
+---
+
+## Skills Demonstrated
+
+This lab demonstrates hands-on experience with:
+
+* Azure Virtual Networks
+* Azure subnet design
+* Public and private subnet segmentation
+* Azure Virtual Machines
+* Ubuntu VM deployment
+* SSH access
+* Public IP and private IP addressing
+* Network Security Groups
+* Secure 2-tier architecture
+* IaaS security fundamentals
+* Cloud network troubleshooting
+* Azure resource cleanup
+
+---
+
+## What I Learned
+
+This lab helped me understand how to build a more secure Azure architecture by separating public-facing resources from private back-end systems.
+
+Key takeaways:
+
+* Not every server should have a public IP address
+* Databases should be placed in private networks when possible
+* Public and private subnet design improves security
+* Network Security Groups help control traffic flow
+* Private IP communication keeps internal traffic inside Azure
+* A jump-host model can be used to reach private resources
+* Secure design starts at the network layer
+
+---
+
+## Portfolio Summary
+
+Built and documented a secure 2-tier Azure IaaS architecture using a Virtual Network, public web subnet, private database subnet, Ubuntu virtual machines, private IP communication, and Network Security Groups. The project demonstrated how to reduce database exposure, segment network tiers, and allow controlled communication between a public web server and private database server.
+
+---
+
+## Resume Bullet
+
+* Built and documented a secure 2-tier Azure IaaS architecture using public and private subnets, Ubuntu virtual machines, private IP connectivity, and Network Security Groups to restrict database server access to the web subnet and reduce direct internet exposure.
 
 ---
 
@@ -385,47 +463,35 @@ azure-secure-2tier-web-application/
 ├── diagrams/
 │   └── architecture-diagram.md
 │
-├── screenshots/
-│   ├── 01-resource-group.png
-│   ├── 02-virtual-network.png
-│   ├── 03-web-subnet.png
-│   ├── 04-database-subnet.png
-│   ├── 05-web-vm-public-ip.png
-│   ├── 06-database-vm-no-public-ip.png
-│   ├── 07-nsg-allow-web-subnet.png
-│   └── 08-ping-db-from-web.png
-│
-└── notes/
-    └── troubleshooting-notes.md
+└── screenshots/
+    ├── 01-resource-group.png
+    ├── 02-virtual-network.png
+    ├── 03-web-subnet.png
+    ├── 04-database-subnet.png
+    ├── 05-web-vm-public-ip.png
+    ├── 06-database-vm-no-public-ip.png
+    ├── 07-db-private-ip.png
+    ├── 08-nsg-allow-web-subnet.png
+    └── 09-ping-db-from-web.png
 ```
 
 ---
 
-## What I Learned
+## Screenshots to Include
 
-This lab helped reinforce how Azure networking can be used to separate public-facing resources from private back-end systems.
+To make this project stronger on GitHub, I would include screenshots of:
 
-Key lessons learned:
-
-* A database server should not be directly exposed to the internet
-* Public and private subnet separation improves security
-* Network Security Groups help enforce traffic control
-* Private IP communication keeps internal traffic inside the VNet
-* A public web server can act as a controlled access point to private resources
-* Clear resource naming makes cloud environments easier to manage
-* Resource cleanup is important for cost control and security hygiene
-
----
-
-## Portfolio Summary
-
-Built and documented a secure 2-tier Azure web application architecture using a Virtual Network, public web subnet, private database subnet, Ubuntu virtual machines, private IP connectivity, and Network Security Groups. The lab demonstrated how to reduce database exposure, control traffic between application tiers, and validate private communication inside an Azure Virtual Network.
-
----
-
-## Resume Bullet
-
-* Built and documented a secure 2-tier Azure IaaS architecture using a Virtual Network, public and private subnets, Ubuntu virtual machines, private IP connectivity, and Network Security Groups to restrict database server access to the web subnet and reduce direct internet exposure.
+1. Resource group overview
+2. Virtual Network overview
+3. Web subnet configuration
+4. Database subnet configuration
+5. Web VM overview showing public IP
+6. Database VM overview showing no public IP
+7. Database VM private IP address
+8. NSG inbound rule named `Allow-Web-Subnet`
+9. Terminal showing SSH into the web server
+10. Terminal showing successful ping to the database private IP
+11. Resource group cleanup screen
 
 ---
 
@@ -433,19 +499,19 @@ Built and documented a secure 2-tier Azure web application architecture using a 
 
 Future improvements for this lab could include:
 
-* Replace direct SSH exposure with Azure Bastion
-* Restrict SSH access to a trusted source IP
-* Use Just-in-Time VM access through Microsoft Defender for Cloud
-* Limit database NSG rules to specific database ports
-* Deploy an actual database service on the private VM
+* Use Azure Bastion instead of direct SSH
+* Restrict SSH access to a trusted IP address
+* Add Microsoft Defender for Cloud recommendations
+* Enable Just-in-Time VM access
+* Limit database traffic to a specific database port
+* Install an actual database service on `vm-db-01`
 * Add Azure Monitor and Log Analytics
-* Enable Microsoft Defender for Servers
-* Store secrets in Azure Key Vault
-* Automate deployment using Terraform or Bicep
-* Add a load balancer for web tier availability
+* Store credentials in Azure Key Vault
+* Automate deployment using Bicep or Terraform
+* Add a load balancer for the web tier
 
 ---
 
 ## Disclaimer
 
-This lab was completed for educational and portfolio purposes. It demonstrates beginner-level Azure network security concepts and should be further hardened before being used in a production environment.
+This lab was completed for educational and portfolio purposes. It demonstrates beginner-level Azure networking and security concepts and should be further hardened before being used in a production environment.
